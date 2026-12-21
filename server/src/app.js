@@ -1,0 +1,37 @@
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const { rateLimit } = require('express-rate-limit');
+const config = require('./config');
+const auth = require('./middleware/auth');
+const { notFound, errorHandler } = require('./middleware/error');
+
+const app = express();
+
+app.use(helmet());
+app.use(cors({ origin: config.clientOrigin }));
+app.use(express.json({ limit: '100kb' }));
+
+app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
+
+// Slow down password guessing. Disabled under test so suites aren't throttled.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 50,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => config.env === 'test',
+  handler: (req, res) =>
+    res.status(429).json({ error: { message: 'Too many attempts, please try again later' } }),
+});
+
+app.use('/api/auth', authLimiter, require('./routes/auth'));
+app.use('/api/decks', auth, require('./routes/decks'));
+app.use('/api/cards', auth, require('./routes/cards'));
+app.use('/api/review', auth, require('./routes/review'));
+app.use('/api/stats', auth, require('./routes/stats'));
+
+app.use(notFound);
+app.use(errorHandler);
+
+module.exports = app;
