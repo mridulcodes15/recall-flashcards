@@ -14,10 +14,12 @@ app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (req, res) => res.json({ status: 'ok' }));
 
-// Slow down password guessing. Disabled under test so suites aren't throttled.
+// Slow down password guessing: 10 failed attempts per 15 minutes per IP, shared by
+// login and register. Successful requests don't count. Disabled under test.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 50,
+  limit: 10,
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   skip: () => config.env === 'test',
@@ -25,7 +27,8 @@ const authLimiter = rateLimit({
     res.status(429).json({ error: { message: 'Too many attempts, please try again later' } }),
 });
 
-app.use('/api/auth', authLimiter, require('./routes/auth'));
+app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
+app.use('/api/auth', require('./routes/auth'));
 app.use('/api/decks', auth, require('./routes/decks'));
 app.use('/api/cards', auth, require('./routes/cards'));
 app.use('/api/review', auth, require('./routes/review'));

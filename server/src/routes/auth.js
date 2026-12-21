@@ -25,10 +25,18 @@ const registerSchema = z.object({
     .refine((p) => Buffer.byteLength(p) <= 72, 'Password must be at most 72 bytes'),
 });
 
+// Hash of a throwaway password, made once at startup with the same cost as real
+// hashes. Login compares against it when the email is unknown, so both cases take
+// about as long and response time doesn't reveal which emails have accounts.
+const DUMMY_HASH = bcrypt.hashSync('dummy-password-for-timing', 10);
+
 const loginSchema = z.object({ email, password: z.string().min(1, 'Password is required') });
 
 const signToken = (user) =>
-  jwt.sign({ sub: user._id.toString() }, config.jwtSecret, { expiresIn: config.jwtExpiresIn });
+  jwt.sign({ sub: user._id.toString() }, config.jwtSecret, {
+    algorithm: 'HS256',
+    expiresIn: config.jwtExpiresIn,
+  });
 
 const publicUser = (u) => ({ id: u._id.toString(), name: u.name, email: u.email });
 
@@ -51,9 +59,10 @@ router.post(
   asyncHandler(async (req, res) => {
     const { email, password } = req.valid.body;
     const user = await User.findOne({ email }).select('+passwordHash');
-    // Same message for unknown email and wrong password, so emails can't be probed.
-    const ok = user && (await bcrypt.compare(password, user.passwordHash));
-    if (!ok) throw new AppError(401, 'Invalid email or password');
+    // Always run bcrypt, and use the same message for unknown email and wrong password,
+    // so emails can't be probed by the error text or by timing.
+    const ok = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
+    if (!user || !ok) throw new AppError(401, 'Invalid email or password');
     res.json({ token: signToken(user), user: publicUser(user) });
   })
 );
