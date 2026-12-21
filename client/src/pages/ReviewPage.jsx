@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { api, errorText } from '../api.js'
+import { api, ApiError, errorText } from '../api.js'
 import ErrorBanner from '../components/ErrorBanner.jsx'
 
 const BUTTONS = [
@@ -19,6 +19,7 @@ export default function ReviewPage() {
   const [revealed, setRevealed] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [tally, setTally] = useState({ again: 0, hard: 0, good: 0, easy: 0 })
   const busyRef = useRef(false)
 
@@ -41,13 +42,21 @@ export default function ReviewPage() {
     busyRef.current = true
     setBusy(true)
     setError('')
+    setNotice('')
     try {
       await api.post(`/review/${card._id}`, { rating })
       setTally((t) => ({ ...t, [rating]: t[rating] + 1 }))
       setIndex((i) => i + 1)
       setRevealed(false)
     } catch (err) {
-      setError(errorText(err))
+      if (err instanceof ApiError && err.status === 409) {
+        // Already reviewed (e.g. in another tab) or not due yet: move on.
+        setNotice('That card was already reviewed, so it was skipped.')
+        setIndex((i) => i + 1)
+        setRevealed(false)
+      } else {
+        setError(errorText(err))
+      }
     } finally {
       busyRef.current = false
       setBusy(false)
@@ -79,6 +88,7 @@ export default function ReviewPage() {
       <>
         {back}
         <ErrorBanner message={error} />
+        {notice && <p className="muted small">{notice}</p>}
         <div className="card center-card">
           <h2>{queue.length === 0 && reviewed === 0 ? 'Nothing due right now' : 'Session complete 🎉'}</h2>
           {reviewed > 0 && (
@@ -98,6 +108,7 @@ export default function ReviewPage() {
     <>
       {back}
       <ErrorBanner message={error} onClose={() => setError('')} />
+      {notice && <p className="muted small">{notice}</p>}
       <p className="muted small">Card {index + 1} of {queue.length}{totalDue > queue.length ? ` (${totalDue} due in total)` : ''}</p>
       <div className="card flash">
         <div className="flash-side"><span className="label">Question</span><p>{card.front}</p></div>

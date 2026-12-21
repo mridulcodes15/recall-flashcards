@@ -46,11 +46,17 @@ router.post(
 
     const { rating } = req.valid.body;
     const now = new Date();
-    Object.assign(card, schedule(card, rating, now));
-    await card.save();
-    await ReviewLog.create({ owner: req.user.id, card: card._id, deck: card.deck, rating, reviewedAt: now });
+    // Compare-and-set: only apply if nobody reviewed the card since we read it and it is due.
+    const updated = await Card.findOneAndUpdate(
+      { _id: card._id, owner: req.user.id, lastReviewedAt: card.lastReviewedAt, dueAt: { $lte: now } },
+      { $set: schedule(card, rating, now) },
+      { returnDocument: 'after' }
+    );
+    if (!updated) throw new AppError(409, 'Card was already reviewed or is not due yet');
 
-    res.json({ card });
+    await ReviewLog.create({ owner: req.user.id, card: updated._id, deck: updated.deck, rating, reviewedAt: now });
+
+    res.json({ card: updated });
   })
 );
 

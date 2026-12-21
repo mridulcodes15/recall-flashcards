@@ -6,6 +6,7 @@ const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
 const app = require('../src/app');
 const Card = require('../src/models/Card');
+const ReviewLog = require('../src/models/ReviewLog');
 
 let mongod;
 
@@ -176,9 +177,14 @@ describe('review flow', () => {
     const { auth } = await signup();
     const deck = await makeDeck(auth);
     const card = await makeCard(auth, deck._id);
-    await request(app).post(`/api/review/${card._id}`).set(auth).send({ rating: 'good' });
-    await request(app).post(`/api/review/${card._id}`).set(auth).send({ rating: 'easy' });
+    // Make the card due again between ratings, as if the interval had passed.
+    const makeDue = () => Card.updateOne({ _id: card._id }, { dueAt: new Date(Date.now() - 1000) });
+    expect((await request(app).post(`/api/review/${card._id}`).set(auth).send({ rating: 'good' })).status).toBe(200);
+    await makeDue();
+    expect((await request(app).post(`/api/review/${card._id}`).set(auth).send({ rating: 'easy' })).status).toBe(200);
+    await makeDue();
     const res = await request(app).post(`/api/review/${card._id}`).set(auth).send({ rating: 'again' });
+    expect(res.status).toBe(200);
     expect(res.body.card.interval).toBe(1);
     expect(res.body.card.lapses).toBe(1);
   });
@@ -191,6 +197,30 @@ describe('review flow', () => {
     expect(q.body.cards).toHaveLength(2);
     expect(q.body.totalDue).toBe(3);
     expect((await request(app).get('/api/review/queue?limit=0').set(auth)).status).toBe(400);
+  });
+
+  test('two simultaneous reviews of one card: one 200, one 409, one log', async () => {
+    const { auth } = await signup();
+    const deck = await makeDeck(auth);
+    const card = await makeCard(auth, deck._id);
+    const post = () => request(app).post(`/api/review/${card._id}`).set(auth).send({ rating: 'good' });
+
+    const results = await Promise.all([post(), post()]);
+    expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+    expect(await ReviewLog.countDocuments({ card: card._id })).toBe(1);
+  });
+
+  test('reviewing a card again before it is due -> 409', async () => {
+    const { auth } = await signup();
+    const deck = await makeDeck(auth);
+    const card = await makeCard(auth, deck._id);
+    const post = () => request(app).post(`/api/review/${card._id}`).set(auth).send({ rating: 'good' });
+
+    expect((await post()).status).toBe(200);
+    expect((await post()).status).toBe(409);
+    const stored = await Card.findById(card._id);
+    expect(stored.interval).toBe(1);
+    expect(stored.repetitions).toBe(1);
   });
 });
 
