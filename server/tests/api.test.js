@@ -291,3 +291,64 @@ describe('stats', () => {
     expect(res.body).toMatchObject({ totalCards: 0, dueNow: 0, streak: 0, retention30d: null });
   });
 });
+
+describe('demo mode', () => {
+  async function demo() {
+    const res = await request(app).post('/api/auth/demo');
+    expect(res.status).toBe(201);
+    return { user: res.body.user, auth: { Authorization: `Bearer ${res.body.token}` } };
+  }
+
+  test('POST /api/auth/demo returns 201 and a working token', async () => {
+    const res = await request(app).post('/api/auth/demo');
+    expect(res.status).toBe(201);
+    expect(res.body.token).toEqual(expect.any(String));
+    expect(res.body.user).toMatchObject({ name: 'Demo Guest', isGuest: true });
+    expect(res.body.user.email).toMatch(/^guest-[0-9a-f]+@demo\.recall\.local$/);
+    const decks = await request(app).get('/api/decks').set('Authorization', `Bearer ${res.body.token}`);
+    expect(decks.status).toBe(200);
+  });
+
+  test('guest sees one deck with 12 cards', async () => {
+    const { auth } = await demo();
+    const res = await request(app).get('/api/decks').set(auth);
+    expect(res.body.decks).toHaveLength(1);
+    expect(res.body.decks[0]).toMatchObject({ name: 'Computer Networks', cardCount: 12, dueCount: 12 });
+  });
+
+  test('/me shows isGuest true for a guest and false for a normal user', async () => {
+    const guest = await demo();
+    expect((await request(app).get('/api/auth/me').set(guest.auth)).body.user.isGuest).toBe(true);
+    const normal = await signup();
+    expect((await request(app).get('/api/auth/me').set(normal.auth)).body.user.isGuest).toBe(false);
+  });
+
+  test('cleanup removes expired guests and their data, keeps others', async () => {
+    const past = new Date(Date.now() - 1000);
+    // Normal user with a deck, card and review; expiresAt set too, to prove isGuest guards it.
+    const normal = await signup('normal@example.com');
+    const deck = await makeDeck(normal.auth);
+    const card = await makeCard(normal.auth, deck._id);
+    await request(app).post(`/api/review/${card._id}`).set(normal.auth).send({ rating: 'good' });
+    await User.updateOne({ email: 'normal@example.com' }, { expiresAt: past });
+
+    const expired = await demo();
+    const [first] = (await request(app).get('/api/review/queue?limit=1').set(expired.auth)).body.cards;
+    await request(app).post(`/api/review/${first._id}`).set(expired.auth).send({ rating: 'good' });
+    await User.updateOne({ _id: expired.user.id }, { expiresAt: past });
+    const fresh = await demo();
+
+    expect(await cleanupExpiredGuests()).toBe(1);
+
+    const gone = expired.user.id;
+    expect(await User.exists({ _id: gone })).toBeNull();
+    expect(await Deck.countDocuments({ owner: gone })).toBe(0);
+    expect(await Card.countDocuments({ owner: gone })).toBe(0);
+    expect(await ReviewLog.countDocuments({ owner: gone })).toBe(0);
+    expect((await request(app).get('/api/decks').set(expired.auth)).status).toBe(401);
+
+    expect((await request(app).get('/api/decks').set(normal.auth)).body.decks).toMatchObject([{ cardCount: 1 }]);
+    expect(await ReviewLog.countDocuments({ card: card._id })).toBe(1);
+    expect((await request(app).get('/api/decks').set(fresh.auth)).body.decks).toMatchObject([{ cardCount: 12 }]);
+  });
+});
