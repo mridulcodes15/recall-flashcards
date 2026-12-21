@@ -24,7 +24,17 @@ export function AuthProvider({ children }) {
     setUser(data.user)
   }, [])
 
-  const value = useMemo(() => ({ user, loading, authenticate, logout }), [user, loading, authenticate, logout])
+  // "Try the demo": the server creates a 24-hour guest account with a sample deck.
+  const startDemo = useCallback(async () => {
+    const data = await api.post('/auth/demo')
+    tokenStore.set(data.token)
+    setUser(data.user)
+  }, [])
+
+  const value = useMemo(
+    () => ({ user, loading, authenticate, startDemo, logout }),
+    [user, loading, authenticate, startDemo, logout]
+  )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

@@ -6,11 +6,23 @@ import ErrorBanner from '../components/ErrorBanner.jsx'
 import Logo from '../components/Logo.jsx'
 
 export default function AuthPage({ mode }) {
-  const { authenticate } = useAuth()
+  const { authenticate, startDemo } = useAuth()
   const isRegister = mode === 'register'
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [demoBusy, setDemoBusy] = useState(false)
+
+  async function tryDemo() {
+    setError('')
+    setDemoBusy(true)
+    try {
+      await startDemo()
+    } catch (err) {
+      setError(errorText(err))
+      setDemoBusy(false)
+    }
+  }
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value })
 
@@ -64,7 +76,13 @@ export default function AuthPage({ mode }) {
               autoComplete={isRegister ? 'new-password' : 'current-password'} />
             {isRegister && <small className="muted">At least 8 characters, with a letter and a number.</small>}
           </label>
-          <button className={`btn primary${busy ? ' loading' : ''}`} disabled={busy} aria-busy={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Log in'}</button>
+          <button className={`btn primary${busy ? ' loading' : ''}`} disabled={busy || demoBusy} aria-busy={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Log in'}</button>
+          <div className="auth-or" aria-hidden="true"><span>or</span></div>
+          <button type="button" className={`btn demo-btn${demoBusy ? ' loading' : ''}`} onClick={tryDemo}
+            disabled={busy || demoBusy} aria-busy={demoBusy}>
+            {demoBusy ? 'Setting up the demo…' : 'Try the demo'}
+          </button>
+          <small className="muted center-text">No sign-up: a sample deck, deleted after 24 hours.</small>
           <p className="muted small">
             {isRegister ? <>Already have an account? <Link to="/login">Log in</Link></> : <>New here? <Link to="/register">Create an account</Link></>}
           </p>

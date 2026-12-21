@@ -12,6 +12,13 @@ function Protected() {
   if (!user) return <Navigate to="/login" replace />
   return (
     <>
+      {user.isGuest && (
+        <div className="demo-banner" role="status">
+          You're using a demo account. Its data is deleted after 24 hours.{' '}
+          {/* Log out first so the register page is reachable. */}
+          <Link to="/register" onClick={logout}>Create a real account</Link>
+        </div>
+      )}
       <header className="topbar">
         <Link to="/" className="brand"><Logo /><span className="brand-text">Recall</span></Link>
         <div className="topbar-right">
