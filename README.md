@@ -134,9 +134,9 @@ Server output (`cd server && npm test`):
 
 
 Test Suites: 3 passed, 3 total
-Tests:       47 passed, 47 total
+Tests:       51 passed, 51 total
 Snapshots:   0 total
-Time:        5.533 s
+Time:        6.661 s
 Ran all test suites.
 ```
 
@@ -146,8 +146,8 @@ Client output (`cd client && npm test`):
 > recall-client@0.0.0 test
 > node --test test/*.test.js
 
-✔ parses valid lines and skips invalid ones (1.4113ms)
-✔ empty input yields nothing (0.1657ms)
+✔ parses valid lines and skips invalid ones (1.3677ms)
+✔ empty input yields nothing (0.145ms)
 ℹ tests 2
 ℹ suites 0
 ℹ pass 2
@@ -155,7 +155,7 @@ Client output (`cd client && npm test`):
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 303.9587
+ℹ duration_ms 290.2652
 ```
 
 ### Bugs found and fixed while testing
