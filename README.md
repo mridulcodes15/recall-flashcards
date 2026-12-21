@@ -36,6 +36,8 @@ recall/
 │       ├── routes/             auth, decks (+ cards in a deck), cards, review, stats
 │       ├── middleware/         auth (JWT), validate (Zod), error (central handler)
 │       ├── services/sm2.js     Pure scheduling function (no DB, easy to unit test)
+│       ├── services/guestCleanup.js  Hourly removal of expired demo accounts
+│       ├── data/demoDeck.js    Sample "Computer Networks" deck for demo accounts
 │       └── utils/              AppError, asyncHandler, schemas, date helpers
 └── client/
     └── src/
@@ -75,14 +77,25 @@ npm run dev                 # http://localhost:5173 (proxies /api to :5000)
 
 Quick MongoDB with Docker: `docker run -d -p 127.0.0.1:27017:27017 --name recall-mongo mongo:7`
 
+## Try the demo
+
+Click **Try the demo** on the login or register page to explore Recall without signing up. It calls `POST /api/auth/demo`, which:
+
+- creates a guest account ("Demo Guest") with a random email and no usable password;
+- seeds it with a 12-card "Computer Networks" deck, so you can start reviewing straight away;
+- signs you in.
+
+While you're signed in as a guest, a banner at the top says the data is temporary and links to creating a real account. Guest accounts expire after 24 hours. A cleanup job runs when the server starts and then every hour, and deletes expired guests together with their decks, cards and review history; normal accounts are never touched. To limit abuse, each IP can make 20 demo requests per hour.
+
 ## API overview
 
-All routes except `/api/auth/register` and `/api/auth/login` need `Authorization: Bearer <token>`.
+All routes except `/api/auth/register`, `/api/auth/login` and `/api/auth/demo` need `Authorization: Bearer <token>`.
 
 | Method | Route | Purpose |
 |--------|-------|---------|
 | POST | `/api/auth/register`, `/api/auth/login` | Create account / log in |
-| GET | `/api/auth/me` | Current user |
+| POST | `/api/auth/demo` | Create a 24-hour guest account with a sample deck |
+| GET | `/api/auth/me` | Current user (includes `isGuest`) |
 | GET, POST | `/api/decks` | List decks with card + due counts / create |
 | GET, PATCH, DELETE | `/api/decks/:id` | Read / update / delete deck (cascades to cards) |
 | GET, POST | `/api/decks/:deckId/cards` | List (`?q=`, `?tag=`) / create card |
@@ -111,7 +124,7 @@ cd client && npm test
 
 - `sm2.test.js`: scheduling maths, ease floor, lapses, date and streak helpers
 - `guards.test.js`: auth guard, token forgery/expiry, registration and login validation, 404 and malformed JSON (no database needed)
-- `api.test.js`: full flows against an in-memory MongoDB: register/login, deck and card CRUD, bulk import, search, cross-user isolation, review scheduling, stats
+- `api.test.js`: full flows against an in-memory MongoDB: register/login, deck and card CRUD, bulk import, search, cross-user isolation, review scheduling, stats, demo accounts and guest cleanup
 
 Server output (`cd server && npm test`):
 
@@ -190,6 +203,7 @@ On a phone (390px wide), the dashboard stacks into two columns.
 - Rate limiting assumes no reverse proxy (`trust proxy` is not configured), so behind one every client would share the proxy's IP
 - Login and register share one limit of 10 failed attempts per 15 minutes per IP
 - The streak only counts the last 400 days of reviews
+- Guest accounts are cleaned up hourly, not instantly, so an expired demo account can keep working for up to an hour
 
 ## Code0 usage
 
