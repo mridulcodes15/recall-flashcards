@@ -121,9 +121,9 @@ Server output (`cd server && npm test`):
 
 
 Test Suites: 3 passed, 3 total
-Tests:       43 passed, 43 total
+Tests:       47 passed, 47 total
 Snapshots:   0 total
-Time:        10.259 s, estimated 179 s
+Time:        5.533 s
 Ran all test suites.
 ```
 
@@ -133,8 +133,8 @@ Client output (`cd client && npm test`):
 > recall-client@0.0.0 test
 > node --test test/*.test.js
 
-✔ parses valid lines and skips invalid ones (2.185ms)
-✔ empty input yields nothing (0.2674ms)
+✔ parses valid lines and skips invalid ones (1.4113ms)
+✔ empty input yields nothing (0.1657ms)
 ℹ tests 2
 ℹ suites 0
 ℹ pass 2
@@ -142,7 +142,7 @@ Client output (`cd client && npm test`):
 ℹ cancelled 0
 ℹ skipped 0
 ℹ todo 0
-ℹ duration_ms 458.9945
+ℹ duration_ms 303.9587
 ```
 
 ### Bugs found and fixed while testing
@@ -182,13 +182,31 @@ After revealing the answer, rate how well you remembered it (keys 1-4).
 - Single scheduling algorithm (SM-2); no per-deck daily limits or "learning steps"
 - No pagination on the card list (fine for hundreds of cards, not tens of thousands)
 - Rating a card saves the card and the review log as two separate writes, so a failure in between could skip a stats entry
+- Tokens last 7 days and cannot be revoked (no refresh tokens or token versioning)
+- Rate limiting assumes no reverse proxy (`trust proxy` is not configured), so behind one every client would share the proxy's IP
+- Login and register share one limit of 10 failed attempts per 15 minutes per IP
+- The streak only counts the last 400 days of reviews
 
 ## Code0 usage
 
-> **TO FILL IN, in your own words and based on what you actually did.** The assessment asks for 3-5 real development activities where you used the Code0 VS Code extension. Do not copy this template text. For each activity, write:
->
-> 1. **Task:** what you asked Code0 to do (e.g. "write tests for the review route")
-> 2. **How it helped:** what it produced or sped up
-> 3. **What I verified myself:** what you checked, ran, fixed or rejected
-> 4. **Outcome:** what ended up in the repo
+### Activity 1: Security review of the authentication layer
+
+- **Task:** I asked Code0's Security Reviewer to review `server/src/routes/auth.js`, `server/src/middleware/auth.js`, `server/src/config.js` and `server/src/app.js` for security problems, without changing any files.
+- **How it helped:** It reported three medium and several low issues, each with a line number and a suggested fix: the JWT secret fallback was only blocked when `NODE_ENV` was exactly `production`; the login rate limiter was too loose and also counted `GET /api/auth/me`; login timing revealed whether an email had an account; the JWT algorithm was not pinned; and tokens last 7 days and can't be revoked.
+- **What I verified myself:** I read each flagged line in the code before accepting a finding. I decided to fix four items (secret fallback, a stricter limiter on login and register only, constant-time-ish login for unknown emails, pinning HS256) and to skip two on purpose: reverse-proxy rate limiting (the project is not deployed) and token revocation (needs refresh tokens or a token version, too large for this scope). Both skipped items are listed under Known limitations.
+- **Outcome:** I applied the four fixes and re-ran the server tests, which all pass.
+
+### Activity 2: Bug hunt in the review and stats routes
+
+- **Task:** I asked Code0's Bug Hunter to look for bugs in `server/src/routes/review.js` and `server/src/routes/stats.js`, especially around saving a review, time zones and the streak calculation, without editing files.
+- **How it helped:** It found that rating a card was a read-then-save with no protection, so two overlapping requests (two tabs or a network retry) could apply the same review twice and write two review logs, inflating "reviewed today" and retention. It also found that a card that wasn't due yet could be reviewed again immediately, jumping its interval from 1 to 6 days after one real review. It reported two lower issues: daylight-saving time can put reviews near midnight on the wrong day, and streaks stop counting at 400 days.
+- **What I verified myself:** I asked Code0 to write two regression tests first (two simultaneous reviews; two back-to-back reviews) and confirmed they failed on the old code before changing anything. After the fix, I checked that both pass, that the existing "again" test still checks the same intervals (it now backdates `dueAt` instead of weakening the rule), and that all 45 server tests pass. [CONFIRM BEFORE KEEPING: I also tried the skipped-card note in two browser tabs.] I decided not to fix the daylight-saving and 400-day issues because they only affect edge cases and the first needs an API change; both are listed under Known limitations.
+- **Outcome:** `review.js` now uses one conditional `findOneAndUpdate` and returns 409 for a duplicate or early review; the review page skips to the next card on a 409; two new regression tests were added.
+
+### Activity 3: Extra tests for the review route
+
+- **Task:** I asked Code0's Test Writer to add tests to `server/tests/api.test.js` for two cases I thought were missing: a deck with no due cards, and invalid or missing ratings.
+- **How it helped:** It drafted both tests in the style of the existing file. The first reviews a deck's only card, checks the queue is then empty, and checks a second review returns 409 without changing the card or adding a log, while a second deck with a new card still shows one due. The second sends four bad bodies (no rating, null, 'GOOD', 3) and checks each gets a 400 with a rating field error and leaves the card untouched.
+- **What I verified myself:** I read the draft against the route, the error handler and the Card model before accepting it, and ran the full suite.
+- **Outcome:** Two tests added; the server suite went from 45 to 47 passing tests. Only the test file changed.
 

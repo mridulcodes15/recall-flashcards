@@ -222,6 +222,42 @@ describe('review flow', () => {
     expect(stored.interval).toBe(1);
     expect(stored.repetitions).toBe(1);
   });
+
+  test('deck with no due cards: empty queue, review -> 409, nothing changes', async () => {
+    const { auth } = await signup();
+    const deck = await makeDeck(auth);
+    const card = await makeCard(auth, deck._id);
+    const other = await makeDeck(auth, 'Biology');
+    await makeCard(auth, other._id, 'What is DNA?', 'Genetic material');
+    expect((await request(app).post(`/api/review/${card._id}`).set(auth).send({ rating: 'good' })).status).toBe(200);
+
+    const queue = await request(app).get(`/api/review/queue?deckId=${deck._id}`).set(auth);
+    expect(queue.status).toBe(200);
+    expect(queue.body).toMatchObject({ cards: [], totalDue: 0 });
+    expect((await request(app).post(`/api/review/${card._id}`).set(auth).send({ rating: 'good' })).status).toBe(409);
+    const stored = await Card.findById(card._id);
+    expect(stored.interval).toBe(1);
+    expect(stored.repetitions).toBe(1);
+    expect(await ReviewLog.countDocuments({ card: card._id })).toBe(1);
+    // a different deck with a due card is unaffected
+    expect((await request(app).get(`/api/review/queue?deckId=${other._id}`).set(auth)).body.totalDue).toBe(1);
+  });
+
+  test('missing, null, wrong-case and numeric rating -> 400, card untouched', async () => {
+    const { auth } = await signup();
+    const deck = await makeDeck(auth);
+    const card = await makeCard(auth, deck._id);
+    for (const body of [{}, { rating: null }, { rating: 'GOOD' }, { rating: 3 }]) {
+      const res = await request(app).post(`/api/review/${card._id}`).set(auth).send(body);
+      expect(res.status).toBe(400);
+      expect(res.body.error.message).toBe('Validation failed');
+      expect(res.body.error.details.map((d) => d.field)).toContain('rating');
+    }
+    const stored = await Card.findById(card._id);
+    expect(stored.repetitions).toBe(0);
+    expect(stored.lastReviewedAt).toBeNull();
+    expect(await ReviewLog.countDocuments()).toBe(0);
+  });
 });
 
 describe('stats', () => {
