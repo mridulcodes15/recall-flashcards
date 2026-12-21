@@ -190,6 +190,10 @@ On a phone (390px wide), the dashboard stacks into two columns.
 
 ![Dashboard on a phone](docs/06-mobile-dashboard.png)
 
+"Try the demo" signs in as a 24-hour guest with a sample deck; a banner at the top says so.
+
+![Dashboard as a demo guest, with the banner](docs/07-demo-banner.png)
+
 ## Known limitations
 
 - No password reset or email verification
@@ -234,4 +238,11 @@ On a phone (390px wide), the dashboard stacks into two columns.
 - **How it helped:** It produced a step-by-step path: the `rate` function and `api.post` in the client, the Vite proxy, then on the server `helmet`, `cors`, `express.json`, the `auth` middleware (JWT check and user lookup), the Zod validation middleware, and the review route handler (find the card, `schedule()` in `sm2.js`, a conditional `findOneAndUpdate`, then `ReviewLog.create`), followed by the error handler and how the client reacts to success, 409 and other errors. It also pointed out again that the card update and log insert are two separate writes with no transaction.
 - **What I verified myself:** I compared its trace with the actual files and with `WALKTHROUGH.md`. After comparing the trace with the repo, I updated WALKTHROUGH.md, which still described the old read-then-save flow.
 - **Outcome:** `WALKTHROUGH.md` now matches the current conditional-update flow and 409 handling.
+
+### Activity 5: Planning and building a demo guest mode
+
+- **Task:** I used Code0's plan mode to add a "Try the demo" button: one click creates a throwaway guest account seeded with a 12-card Computer Networks deck, so a reviewer can try the app without registering.
+- **How it helped:** Code0 wrote a phased plan (server, server tests, client, README, security review) listing the files to change, the risks and the commands it would run, and only built after I approved it. It then implemented each task, committed them on a separate branch, ran the tests, and had its Security Reviewer check the new unauthenticated endpoint.
+- **What I verified myself:** Before approving, I read the plan and checked that the cleanup job can only match users with `isGuest: true`, that the demo endpoint has its own rate limit, and that no dependencies were added. After the build I ran the server and client tests myself (51 server tests pass). A scripted browser run (Playwright) also checked the demo flow, the guest banner, the rate limit (the 21st request in an hour gets a 429) and that my own account's data was unaffected; it found that the "Create a real account" link landed on the login page instead of the register page, which I then had fixed and re-checked. A second check found that a guest who typed a wrong password on the login page was signed out of the demo, because the client treated every 401 as an expired session; I had that fixed so failed login, register and demo requests no longer log anyone out, and re-checked that expired tokens still do. I chose not to act on three low-severity review findings: guests keep working until the next hourly cleanup (documented as a limitation), a bcrypt hash is computed per demo request (capped by the 20-per-hour limit), and `trust proxy` is not set (already listed as a limitation).
+- **Outcome:** `POST /api/auth/demo`, hourly cleanup of expired guests, a demo button and banner in the client, four new tests, and README updates.
 

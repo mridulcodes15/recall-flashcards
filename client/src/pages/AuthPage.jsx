@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 import { errorText } from '../api.js'
 import ErrorBanner from '../components/ErrorBanner.jsx'
@@ -7,6 +7,7 @@ import Logo from '../components/Logo.jsx'
 
 export default function AuthPage({ mode }) {
   const { authenticate, startDemo } = useAuth()
+  const navigate = useNavigate()
   const isRegister = mode === 'register'
   const [form, setForm] = useState({ name: '', email: '', password: '' })
   const [error, setError] = useState('')
@@ -18,6 +19,9 @@ export default function AuthPage({ mode }) {
     setDemoBusy(true)
     try {
       await startDemo()
+      // Guests may stay on /login and /register (to switch to a real account later),
+      // so the route won't redirect a new guest by itself: go to the dashboard here.
+      navigate('/', { replace: true })
     } catch (err) {
       setError(errorText(err))
       setDemoBusy(false)

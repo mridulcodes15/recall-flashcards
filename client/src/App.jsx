@@ -15,8 +15,8 @@ function Protected() {
       {user.isGuest && (
         <div className="demo-banner" role="status">
           You're using a demo account. Its data is deleted after 24 hours.{' '}
-          {/* Log out first so the register page is reachable. */}
-          <Link to="/register" onClick={logout}>Create a real account</Link>
+          {/* A plain link: /register stays open to guests, and registering replaces the guest session. */}
+          <Link to="/register">Create a real account</Link>
         </div>
       )}
       <header className="topbar">
@@ -34,10 +34,12 @@ function Protected() {
 
 export default function App() {
   const { user } = useAuth()
+  // Guests may still open /login and /register to switch to a real account; only real users are sent home.
+  const realUser = user && !user.isGuest
   return (
     <Routes>
-      <Route path="/login" element={user ? <Navigate to="/" replace /> : <AuthPage mode="login" />} />
-      <Route path="/register" element={user ? <Navigate to="/" replace /> : <AuthPage mode="register" />} />
+      <Route path="/login" element={realUser ? <Navigate to="/" replace /> : <AuthPage mode="login" />} />
+      <Route path="/register" element={realUser ? <Navigate to="/" replace /> : <AuthPage mode="register" />} />
       <Route element={<Protected />}>
         <Route path="/" element={<Dashboard />} />
         <Route path="/decks/:id" element={<DeckPage />} />

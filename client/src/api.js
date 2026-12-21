@@ -40,7 +40,10 @@ async function request(method, path, body) {
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {
     const err = data.error || {}
-    if (res.status === 401 && token) onUnauthorized()
+    // A 401 from login/register/demo means wrong credentials, not an expired session,
+    // so it must not log out whoever is signed in (e.g. a guest trying to log in).
+    const isAuthAttempt = /^\/auth\/(login|register|demo)$/.test(path)
+    if (res.status === 401 && token && !isAuthAttempt) onUnauthorized()
     throw new ApiError(res.status, err.message || 'Request failed', err.details)
   }
   return data
