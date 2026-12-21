@@ -145,7 +145,11 @@ Client output (`cd client && npm test`):
 ℹ duration_ms 458.9945
 ```
 
-**TO FILL IN before submitting:** note any bug you found and fixed while testing.
+### Bugs found and fixed while testing
+
+1. **Password length counted characters, not bytes** (`server/src/routes/auth.js`): bcrypt only reads the first 72 bytes, and characters like `é` take 2 bytes, so a long password could be accepted with its end silently ignored. The limit now counts bytes, and `guards.test.js` has a case for a password over 72 bytes.
+2. **False "API listening" when the port is busy** (`server/src/index.js`): Express 5 passes listen errors to the `listen` callback, which the code ignored, so it logged success and hung. The callback now prints the error and exits.
+3. **`api.test.js` could not connect under Jest**: the MongoDB driver loads `os` with a dynamic `import()`, which Jest's sandbox does not support, so it sent empty client metadata and the server refused the connection. Fixed in the test setup only, by passing `os` in through `runtimeAdapters`; the app itself was not affected.
 
 ## Screenshots
 
