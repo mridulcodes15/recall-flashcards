@@ -173,6 +173,10 @@ After revealing the answer, rate how well you remembered it (keys 1-4).
 
 ![Review, answer side with rating buttons](docs/05-review-answer.png)
 
+On a phone (390px wide), the dashboard stacks into two columns.
+
+![Dashboard on a phone](docs/06-mobile-dashboard.png)
+
 ## Known limitations
 
 - No password reset or email verification

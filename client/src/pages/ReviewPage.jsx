@@ -78,39 +78,53 @@ export default function ReviewPage() {
   }, [revealed, rate])
 
   const reviewed = Object.values(tally).reduce((a, b) => a + b, 0)
-  const back = <p className="small"><Link to={deckId ? `/decks/${deckId}` : '/'}>← Back</Link></p>
+  const back = <Link className="back-link small" to={deckId ? `/decks/${deckId}` : '/'}>← Back</Link>
 
-  if (!queue) return <>{back}<ErrorBanner message={error} /><p className="muted">Loading…</p></>
+  if (!queue) return <div className="review">{back}<ErrorBanner message={error} /><p className="muted">Loading…</p></div>
 
   if (!card) {
     const more = totalDue > queue.length
     return (
-      <>
+      <div className="review">
         {back}
         <ErrorBanner message={error} />
-        {notice && <p className="muted small">{notice}</p>}
+        {notice && <p className="notice small">{notice}</p>}
         <div className="card center-card">
+          <div className="done-icon" aria-hidden="true">{reviewed > 0 ? '🏆' : '☕'}</div>
           <h2>{queue.length === 0 && reviewed === 0 ? 'Nothing due right now' : 'Session complete 🎉'}</h2>
           {reviewed > 0 && (
-            <p className="muted">
-              Reviewed {reviewed}: {tally.again} again · {tally.hard} hard · {tally.good} good · {tally.easy} easy
-            </p>
+            <>
+              <p className="muted">
+                Reviewed {reviewed}: {tally.again} again · {tally.hard} hard · {tally.good} good · {tally.easy} easy
+              </p>
+              <div className="tally" aria-hidden="true">
+                {BUTTONS.map((b) => (
+                  <div key={b.rating} className={b.rating}><strong>{tally[b.rating]}</strong><span>{b.label}</span></div>
+                ))}
+              </div>
+            </>
           )}
           {more
             ? <button className="btn primary" onClick={load}>Keep going ({totalDue - queue.length} more due)</button>
             : <Link className="btn primary" to="/">Back to dashboard</Link>}
         </div>
-      </>
+      </div>
     )
   }
 
   return (
-    <>
+    <div className="review">
       {back}
       <ErrorBanner message={error} onClose={() => setError('')} />
-      {notice && <p className="muted small">{notice}</p>}
-      <p className="muted small">Card {index + 1} of {queue.length}{totalDue > queue.length ? ` (${totalDue} due in total)` : ''}</p>
-      <div className="card flash">
+      {notice && <p className="notice small">{notice}</p>}
+      <div className="progress-meta">
+        <p className="muted small">Card {index + 1} of {queue.length}{totalDue > queue.length ? ` (${totalDue} due in total)` : ''}</p>
+      </div>
+      <div className="progress" role="progressbar" aria-label="Session progress" aria-valuemin={0} aria-valuemax={queue.length} aria-valuenow={index}>
+        <div style={{ width: `${(index / queue.length) * 100}%` }} />
+      </div>
+      {/* The key re-mounts the card on each new card and on reveal, which replays the flip-in animation. */}
+      <div className="card flash" key={`${card._id}-${revealed}`}>
         <div className="flash-side"><span className="label">Question</span><p>{card.front}</p></div>
         {revealed && <div className="flash-side answer"><span className="label">Answer</span><p>{card.back}</p></div>}
       </div>
@@ -125,6 +139,6 @@ export default function ReviewPage() {
             ))}
           </div>
         )}
-    </>
+    </div>
   )
 }

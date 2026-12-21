@@ -29,8 +29,8 @@ function CardRow({ card, onSaved, onDeleted, onError }) {
         <textarea value={draft.back} onChange={(e) => setDraft({ ...draft, back: e.target.value })} aria-label="Back" />
         <input value={draft.tags} onChange={(e) => setDraft({ ...draft, tags: e.target.value })} placeholder="tags, comma separated" aria-label="Tags" />
         <div className="row">
-          <button className="btn primary" onClick={save}>Save</button>
-          <button className="btn ghost" onClick={() => setEditing(false)}>Cancel</button>
+          <button className="btn primary sm" onClick={save}>Save</button>
+          <button className="btn ghost sm" onClick={() => setEditing(false)}>Cancel</button>
         </div>
       </li>
     )
@@ -40,14 +40,14 @@ function CardRow({ card, onSaved, onDeleted, onError }) {
   return (
     <li className="card-row">
       <div className="qa"><strong>{card.front}</strong><span>{card.back}</span></div>
-      <div className="row between small muted">
-        <span>
+      <div className="card-foot">
+        <span className="card-tags">
           {card.tags.map((t) => <span key={t} className="tag">#{t}</span>)}
-          {card.lastReviewedAt ? `Next review ${due <= new Date() ? 'now' : due.toLocaleDateString()}` : 'New'}
+          <span className="due-text">{card.lastReviewedAt ? `Next review ${due <= new Date() ? 'now' : due.toLocaleDateString()}` : 'New'}</span>
         </span>
-        <span className="row">
-          <button className="link" onClick={() => setEditing(true)}>Edit</button>
-          <button className="link danger" onClick={remove}>Delete</button>
+        <span className="row-actions">
+          <button className="btn ghost sm" onClick={() => setEditing(true)}>Edit</button>
+          <button className="btn ghost sm danger" onClick={remove}>Delete</button>
         </span>
       </div>
     </li>
@@ -117,13 +117,13 @@ export default function DeckPage() {
 
   return (
     <>
-      <p className="small"><Link to="/">← All decks</Link></p>
-      <div className="row between wrap">
+      <Link to="/" className="back-link small">← All decks</Link>
+      <div className="deck-header">
         <div>
           <h2>{deck.name}</h2>
           {deck.description && <p className="muted">{deck.description}</p>}
         </div>
-        <div className="row">
+        <div className="row wrap">
           <Link className="btn primary" to={`/review?deckId=${id}`}>Study this deck</Link>
           <button className="btn ghost danger" onClick={deleteDeck}>Delete deck</button>
         </div>
@@ -132,36 +132,42 @@ export default function DeckPage() {
       <ErrorBanner message={error} onClose={() => setError('')} />
       {note && <div className="note">{note}</div>}
 
-      <form className="card stack" onSubmit={addCard}>
-        <h3>Add a card</h3>
-        <textarea placeholder="Front (question)" value={form.front} onChange={(e) => setForm({ ...form, front: e.target.value })} required maxLength={2000} aria-label="Front" />
-        <textarea placeholder="Back (answer)" value={form.back} onChange={(e) => setForm({ ...form, back: e.target.value })} required maxLength={2000} aria-label="Back" />
-        <input placeholder="Tags, comma separated (optional)" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} aria-label="Tags" />
-        <div className="row between">
-          <button className="btn primary">Add card</button>
-          <button type="button" className="link" onClick={() => setShowBulk(!showBulk)}>{showBulk ? 'Hide bulk import' : 'Bulk import'}</button>
-        </div>
-      </form>
+      <div className="deck-layout">
+        <aside className="deck-side">
+          <form className="card stack" onSubmit={addCard}>
+            <h3>Add a card</h3>
+            <textarea placeholder="Front (question)" value={form.front} onChange={(e) => setForm({ ...form, front: e.target.value })} required maxLength={2000} aria-label="Front" />
+            <textarea placeholder="Back (answer)" value={form.back} onChange={(e) => setForm({ ...form, back: e.target.value })} required maxLength={2000} aria-label="Back" />
+            <input placeholder="Tags, comma separated (optional)" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} aria-label="Tags" />
+            <div className="row between">
+              <button className="btn primary">Add card</button>
+              <button type="button" className="link" onClick={() => setShowBulk(!showBulk)}>{showBulk ? 'Hide bulk import' : 'Bulk import'}</button>
+            </div>
+          </form>
 
-      {showBulk && (
-        <form className="card stack" onSubmit={importBulk}>
-          <h3>Bulk import</h3>
-          <p className="muted small">One card per line as <code>front :: back</code>. Up to 100 at a time.</p>
-          <textarea rows={6} value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={'What is HTTP status 404? :: Not Found\nWhat does DNS do? :: Maps domain names to IP addresses'} aria-label="Bulk cards" />
-          <div><button className="btn primary">Import</button></div>
-        </form>
-      )}
+          {showBulk && (
+            <form className="card stack" onSubmit={importBulk}>
+              <h3>Bulk import</h3>
+              <p className="muted small">One card per line as <code>front :: back</code>. Up to 100 at a time.</p>
+              <textarea rows={6} value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={'What is HTTP status 404? :: Not Found\nWhat does DNS do? :: Maps domain names to IP addresses'} aria-label="Bulk cards" />
+              <div><button className="btn primary">Import</button></div>
+            </form>
+          )}
+        </aside>
 
-      <div className="row between wrap">
-        <h3>Cards ({cards.length})</h3>
-        <input type="search" placeholder="Search cards" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search cards" />
+        <section className="deck-list">
+          <div className="list-head">
+            <h3>Cards ({cards.length})</h3>
+            <input type="search" placeholder="Search cards" value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search cards" />
+          </div>
+          {cards.length === 0 && <p className="muted">{search ? 'No cards match your search.' : 'No cards yet.'}</p>}
+          <ul className="card-list">
+            {cards.map((c) => (
+              <CardRow key={c._id} card={c} onSaved={load} onDeleted={load} onError={setError} />
+            ))}
+          </ul>
+        </section>
       </div>
-      {cards.length === 0 && <p className="muted">{search ? 'No cards match your search.' : 'No cards yet.'}</p>}
-      <ul className="card-list">
-        {cards.map((c) => (
-          <CardRow key={c._id} card={c} onSaved={load} onDeleted={load} onError={setError} />
-        ))}
-      </ul>
     </>
   )
 }

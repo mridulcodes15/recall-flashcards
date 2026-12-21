@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth.jsx'
 import { errorText } from '../api.js'
 import ErrorBanner from '../components/ErrorBanner.jsx'
+import Logo from '../components/Logo.jsx'
 
 export default function AuthPage({ mode }) {
   const { authenticate } = useAuth()
@@ -28,25 +29,47 @@ export default function AuthPage({ mode }) {
 
   return (
     <div className="auth-wrap">
-      <form className="card auth-card" onSubmit={submit}>
-        <h1>Recall</h1>
-        <p className="muted">Remember more with spaced repetition.</p>
-        <ErrorBanner message={error} onClose={() => setError('')} />
-        {isRegister && (
-          <label>Name<input value={form.name} onChange={set('name')} autoComplete="name" required maxLength={60} /></label>
-        )}
-        <label>Email<input type="email" value={form.email} onChange={set('email')} autoComplete="email" required /></label>
-        <label>
-          Password
-          <input type="password" value={form.password} onChange={set('password')} required minLength={isRegister ? 8 : 1}
-            autoComplete={isRegister ? 'new-password' : 'current-password'} />
-          {isRegister && <small className="muted">At least 8 characters, with a letter and a number.</small>}
-        </label>
-        <button className="btn primary" disabled={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Log in'}</button>
-        <p className="muted small">
-          {isRegister ? <>Already have an account? <Link to="/login">Log in</Link></> : <>New here? <Link to="/register">Create an account</Link></>}
-        </p>
-      </form>
+      <div className="auth-shell">
+        <aside className="auth-art" aria-hidden="true">
+          <div className="art-copy">
+            <h2>Study less, remember more.</h2>
+            <p>Each card comes back right before you would forget it.</p>
+          </div>
+          <svg viewBox="0 0 300 200" fill="none">
+            <rect x="70" y="18" width="180" height="112" rx="16" fill="#fff" opacity=".18" transform="rotate(8 160 74)" />
+            <rect x="52" y="38" width="190" height="120" rx="16" fill="#fff" opacity=".3" transform="rotate(-4 147 98)" />
+            <rect x="40" y="60" width="200" height="124" rx="16" fill="#fff" />
+            <rect x="64" y="86" width="110" height="10" rx="5" fill="#c4b5fd" />
+            <rect x="64" y="106" width="150" height="8" rx="4" fill="#e9e5ff" />
+            <rect x="64" y="122" width="128" height="8" rx="4" fill="#e9e5ff" />
+            <rect x="64" y="148" width="34" height="18" rx="6" fill="#dc2626" />
+            <rect x="104" y="148" width="34" height="18" rx="6" fill="#c2410c" />
+            <rect x="144" y="148" width="34" height="18" rx="6" fill="#15803d" />
+            <rect x="184" y="148" width="34" height="18" rx="6" fill="#2563eb" />
+            <circle cx="262" cy="40" r="6" fill="#fff" opacity=".5" />
+            <circle cx="30" cy="150" r="9" fill="#fff" opacity=".25" />
+          </svg>
+        </aside>
+        <form className="card auth-card" onSubmit={submit}>
+          <div className="auth-logo"><Logo /><h1>Recall</h1></div>
+          <p className="muted">Remember more with spaced repetition.</p>
+          <ErrorBanner message={error} onClose={() => setError('')} />
+          {isRegister && (
+            <label>Name<input value={form.name} onChange={set('name')} autoComplete="name" required maxLength={60} /></label>
+          )}
+          <label>Email<input type="email" value={form.email} onChange={set('email')} autoComplete="email" required /></label>
+          <label>
+            Password
+            <input type="password" value={form.password} onChange={set('password')} required minLength={isRegister ? 8 : 1}
+              autoComplete={isRegister ? 'new-password' : 'current-password'} />
+            {isRegister && <small className="muted">At least 8 characters, with a letter and a number.</small>}
+          </label>
+          <button className={`btn primary${busy ? ' loading' : ''}`} disabled={busy} aria-busy={busy}>{busy ? 'Please wait…' : isRegister ? 'Create account' : 'Log in'}</button>
+          <p className="muted small">
+            {isRegister ? <>Already have an account? <Link to="/login">Log in</Link></> : <>New here? <Link to="/register">Create an account</Link></>}
+          </p>
+        </form>
+      </div>
     </div>
   )
 }

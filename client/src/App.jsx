@@ -1,5 +1,6 @@
 import { Link, Navigate, Route, Routes, Outlet } from 'react-router-dom'
 import { useAuth } from './auth.jsx'
+import Logo from './components/Logo.jsx'
 import AuthPage from './pages/AuthPage.jsx'
 import Dashboard from './pages/Dashboard.jsx'
 import DeckPage from './pages/DeckPage.jsx'
@@ -12,9 +13,10 @@ function Protected() {
   return (
     <>
       <header className="topbar">
-        <Link to="/" className="brand">Recall</Link>
+        <Link to="/" className="brand"><Logo /><span className="brand-text">Recall</span></Link>
         <div className="topbar-right">
-          <span className="muted">{user.name}</span>
+          <span className="avatar" aria-hidden="true">{user.name.charAt(0).toUpperCase()}</span>
+          <span className="muted topbar-name">{user.name}</span>
           <button className="btn ghost" onClick={logout}>Log out</button>
         </div>
       </header>
