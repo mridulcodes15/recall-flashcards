@@ -27,7 +27,20 @@ const authLimiter = rateLimit({
     res.status(429).json({ error: { message: 'Too many attempts, please try again later' } }),
 });
 
+// Each demo request creates a guest account and a seeded deck, so cap it per IP:
+// 20 requests per hour, counting every request. Disabled under test.
+const demoLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  skip: () => config.env === 'test',
+  handler: (req, res) =>
+    res.status(429).json({ error: { message: 'Too many demo accounts from this network, please try again later' } }),
+});
+
 app.use(['/api/auth/login', '/api/auth/register'], authLimiter);
+app.use('/api/auth/demo', demoLimiter);
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/decks', auth, require('./routes/decks'));
 app.use('/api/cards', auth, require('./routes/cards'));

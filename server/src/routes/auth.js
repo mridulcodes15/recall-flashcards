@@ -1,8 +1,12 @@
+const crypto = require('crypto');
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const config = require('../config');
 const User = require('../models/User');
+const Deck = require('../models/Deck');
+const Card = require('../models/Card');
+const demoDeck = require('../data/demoDeck');
 const auth = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const asyncHandler = require('../utils/asyncHandler');
@@ -38,7 +42,9 @@ const signToken = (user) =>
     expiresIn: config.jwtExpiresIn,
   });
 
-const publicUser = (u) => ({ id: u._id.toString(), name: u.name, email: u.email });
+const publicUser = (u) => ({ id: u._id.toString(), name: u.name, email: u.email, isGuest: Boolean(u.isGuest) });
+
+const GUEST_TTL_MS = 24 * 60 * 60 * 1000;
 
 router.post(
   '/register',
@@ -64,6 +70,29 @@ router.post(
     const ok = await bcrypt.compare(password, user ? user.passwordHash : DUMMY_HASH);
     if (!user || !ok) throw new AppError(401, 'Invalid email or password');
     res.json({ token: signToken(user), user: publicUser(user) });
+  })
+);
+
+// "Try the demo": a throwaway guest account with a seeded deck, removed after 24h by
+// services/guestCleanup.js. Rate limited in app.js.
+router.post(
+  '/demo',
+  asyncHandler(async (req, res) => {
+    // A real bcrypt hash of a random password nobody keeps, so the account can't be logged
+    // into but /login still behaves normally (401) for this email.
+    const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('hex'), 10);
+    const user = await User.create({
+      name: 'Demo Guest',
+      email: `guest-${crypto.randomBytes(16).toString('hex')}@demo.recall.local`,
+      passwordHash,
+      isGuest: true,
+      expiresAt: new Date(Date.now() + GUEST_TTL_MS),
+    });
+
+    const deck = await Deck.create({ owner: user._id, name: demoDeck.name, description: demoDeck.description });
+    await Card.insertMany(demoDeck.cards.map((c) => ({ ...c, owner: user._id, deck: deck._id })));
+
+    res.status(201).json({ token: signToken(user), user: publicUser(user) });
   })
 );
 

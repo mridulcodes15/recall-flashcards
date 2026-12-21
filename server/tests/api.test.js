@@ -7,6 +7,9 @@ const { MongoMemoryServer } = require('mongodb-memory-server');
 const app = require('../src/app');
 const Card = require('../src/models/Card');
 const ReviewLog = require('../src/models/ReviewLog');
+const User = require('../src/models/User');
+const Deck = require('../src/models/Deck');
+const { cleanupExpiredGuests } = require('../src/services/guestCleanup');
 
 let mongod;
 

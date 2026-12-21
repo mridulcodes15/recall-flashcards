@@ -1,10 +1,12 @@
 const mongoose = require('mongoose');
 const config = require('./config');
 const app = require('./app');
+const { startGuestCleanup } = require('./services/guestCleanup');
 
 async function main() {
   await mongoose.connect(config.mongoUri);
   console.log('MongoDB connected');
+  startGuestCleanup(); // at startup, then hourly
   const server = app.listen(config.port, (err) => {
     // Express 5 also calls this when listening fails (e.g. the port is in use).
     if (err) {

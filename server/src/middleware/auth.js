@@ -11,9 +11,9 @@ module.exports = asyncHandler(async (req, res, next) => {
 
   // Only accept HS256, so a token can't choose a different algorithm. Throws on bad/expired tokens.
   const payload = jwt.verify(token, config.jwtSecret, { algorithms: ['HS256'] });
-  const user = await User.findById(payload.sub).select('_id name email');
+  const user = await User.findById(payload.sub).select('_id name email isGuest');
   if (!user) throw new AppError(401, 'Account no longer exists');
 
-  req.user = { id: user._id.toString(), name: user.name, email: user.email };
+  req.user = { id: user._id.toString(), name: user.name, email: user.email, isGuest: Boolean(user.isGuest) };
   next();
 });
